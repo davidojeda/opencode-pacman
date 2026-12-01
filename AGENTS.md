@@ -1,0 +1,10 @@
+# Instrucciones para agentes
+
+- Este es un juego de navegador desarrollado con Vanilla JS/HTML/CSS y sin dependencias; no existe gestor de paquetes, paso de compilación, ejecutor de pruebas, configuración de lint ni flujo de CI.
+- Sirve `src/` como raíz web para la verificación manual: `python3 -m http.server 8000 --directory src`, y luego abre `http://localhost:8000/`. No abras `src/index.html` mediante `file://`, ya que la ejecución prevista utiliza un servidor HTTP local.
+- Los archivos JavaScript son scripts clásicos, no módulos. Conserva el orden de carga en `src/index.html`: `maze.js` → `game.js` → `render.js` → `main.js`; estos archivos se comunican intencionadamente mediante variables globales expuestas en `window`.
+- `src/js/maze.js` contiene la definición inmutable del laberinto y las posiciones iniciales; `src/js/game.js` contiene el estado mutable y las reglas; `src/js/render.js` se encarga del dibujo en el canvas; `src/js/main.js` gestiona la entrada, el bucle de animación y las pantallas superpuestas.
+- `game.grid` es una copia de `MAZE` para cada partida porque los puntos se consumen durante el juego; no modifiques `MAZE` al implementar cambios en la jugabilidad.
+- El canvas tiene 28×31 casillas de 20 px cada una (560×620); las coordenadas del laberinto usan `(x, y)`, con el origen en la esquina superior izquierda. Mantén el comportamiento de túneles, paredes, puertas y personajes coherente con las constantes y funciones auxiliares de `game.js`.
+- No hay pruebas automatizadas. Antes de terminar cambios en JavaScript, ejecuta `for file in src/js/*.js; do node --check "$file"; done`; después, prueba manualmente en el navegador el inicio/reinicio, el movimiento con las flechas, la recolección de puntos, el desplazamiento por el túnel, las colisiones con fantasmas, la victoria y la derrota.
+- El trabajo guiado por especificaciones está definido por `.agents/skills/spec/SKILL.md` y `.agents/skills/spec-impl/SKILL.md`; `skills-lock.json` fija las versiones de esas habilidades. Sigue ese flujo para las solicitudes relacionadas con especificaciones en lugar de inventar un proceso paralelo.
