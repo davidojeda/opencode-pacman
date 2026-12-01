@@ -12,6 +12,22 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+const PATROLLER_SCATTER_TARGET = { x: 1, y: 1 };
+
+function createGhost( start ) {
+  return {
+    x: start.x,
+    y: start.y,
+    dir: 'up',
+    speed: GHOST_SPEED,
+    kind: start.kind,
+    mode: 'chase',
+    modeTimer: 0,
+    scatterTarget: start.kind === 'patroller'
+      ? { ...PATROLLER_SCATTER_TARGET }
+      : null,
+  };
+}
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -36,13 +52,7 @@ function createGame() {
       nextDir: null,
       speed: PACMAN_SPEED,
     },
-    ghosts: GHOST_STARTS.map( ( g ) => ( {
-      x: g.x,
-      y: g.y,
-      dir: 'up',
-      speed: GHOST_SPEED,
-      kind: g.kind,
-    } ) ),
+    ghosts: GHOST_STARTS.map( createGhost ),
   };
 }
 
@@ -80,6 +90,47 @@ function wrapTunnel( a, width ) {
   }
 }
 
+function ghostChoices( grid, g ) {
+  const options = Object.keys( DIRS ).filter(
+    ( dir ) => dir !== OPPOSITE[ g.dir ] &&
+      canMove( grid, g.x, g.y, dir, 'ghost' )
+  );
+  // Sin salida (callejon): permitir el giro de 180.
+  return options.length ? options : [ OPPOSITE[ g.dir ] ];
+}
+
+function targetAheadOfPacman( game ) {
+  const grid = game.grid;
+  const p = game.pacman;
+  const direction = DIRS[ p.dir ];
+  let x = Math.round( p.x );
+  let y = Math.round( p.y );
+
+  for ( let distance = 0; distance < 4; distance++ ) {
+    const nextX = x + direction.x;
+    const nextY = y + direction.y;
+    if ( !canMove( grid, x, y, p.dir, 'pacman' ) ) break;
+    x = nextX < 0 ? grid[ 0 ].length - 1 : nextX >= grid[ 0 ].length ? 0 : nextX;
+    y = nextY;
+  }
+  return { x, y };
+}
+
+function directionToward( g, choices, target ) {
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const distance = Math.abs( g.x + d.x - target.x ) +
+      Math.abs( g.y + d.y - target.y );
+    if ( distance < bestDist ) {
+      bestDist = distance;
+      best = dir;
+    }
+  }
+  return best;
+}
+
 function movePacman( game ) {
   const p = game.pacman;
   const grid = game.grid;
@@ -113,31 +164,37 @@ function movePacman( game ) {
 function decideGhost( game, g ) {
   const grid = game.grid;
   const p = game.pacman;
-
-  const options = Object.keys( DIRS ).filter(
-    ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
-  );
-  // Sin salida (callejon): permitir el giro de 180.
-  const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
+  const choices = ghostChoices( grid, g );
 
   if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+    g.dir = directionToward( g, choices, {
+      x: Math.round( p.x ),
+      y: Math.round( p.y ),
+    } );
+  } else if ( g.kind === 'ambusher' ) {
+    g.dir = directionToward( g, choices, targetAheadOfPacman( game ) );
+  } else if ( g.kind === 'patroller' ) {
+    const target = g.mode === 'scatter'
+      ? g.scatterTarget
+      : { x: Math.round( p.x ), y: Math.round( p.y ) };
+    g.dir = directionToward( g, choices, target );
+  } else if ( g.kind === 'random' ) {
+    const forwardAvailable = canMove( grid, g.x, g.y, g.dir, 'ghost' );
+    const intersection = choices.length > 1;
+    if ( !forwardAvailable || intersection ) {
+      g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
     }
-    g.dir = best;
-  } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
+  }
+}
+
+function updatePatroller( g, deltaSeconds ) {
+  if ( g.kind !== 'patroller' ) return;
+
+  g.modeTimer += deltaSeconds;
+  const modeDuration = g.mode === 'chase' ? 6 : 4;
+  if ( g.modeTimer >= modeDuration ) {
+    g.mode = g.mode === 'chase' ? 'scatter' : 'chase';
+    g.modeTimer -= modeDuration;
   }
 }
 
@@ -168,6 +225,11 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.mode = 'chase';
+    g.modeTimer = 0;
+    g.scatterTarget = GHOST_STARTS[ i ].kind === 'patroller'
+      ? { ...PATROLLER_SCATTER_TARGET }
+      : null;
   } );
 }
 
@@ -175,9 +237,12 @@ function collides( a, b ) {
   return Math.abs( a.x - b.x ) < 0.5 && Math.abs( a.y - b.y ) < 0.5;
 }
 
-function update( game ) {
+function update( game, deltaSeconds = 1 / 60 ) {
   movePacman( game );
-  game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
+  game.ghosts.forEach( ( g ) => {
+    updatePatroller( g, deltaSeconds );
+    moveGhost( game, g );
+  } );
 
   for ( const g of game.ghosts ) {
     if ( collides( game.pacman, g ) ) {
