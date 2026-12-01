@@ -35,6 +35,7 @@ function showOverlay( title, cls, btnLabel ) {
 function startGame() {
   game = createGame();
   game.state = 'playing';
+  lastTimestamp = null;
   overlay.classList.remove( 'show' );
 }
 
