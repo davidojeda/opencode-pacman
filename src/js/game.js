@@ -12,6 +12,22 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+const PATROLLER_SCATTER_TARGET = { x: 1, y: 1 };
+
+function createGhost( start ) {
+  return {
+    x: start.x,
+    y: start.y,
+    dir: 'up',
+    speed: GHOST_SPEED,
+    kind: start.kind,
+    mode: 'chase',
+    modeTimer: 0,
+    scatterTarget: start.kind === 'patroller'
+      ? { ...PATROLLER_SCATTER_TARGET }
+      : null,
+  };
+}
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -36,13 +52,7 @@ function createGame() {
       nextDir: null,
       speed: PACMAN_SPEED,
     },
-    ghosts: GHOST_STARTS.map( ( g ) => ( {
-      x: g.x,
-      y: g.y,
-      dir: 'up',
-      speed: GHOST_SPEED,
-      kind: g.kind,
-    } ) ),
+    ghosts: GHOST_STARTS.map( createGhost ),
   };
 }
 
@@ -168,6 +178,11 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.mode = 'chase';
+    g.modeTimer = 0;
+    g.scatterTarget = GHOST_STARTS[ i ].kind === 'patroller'
+      ? { ...PATROLLER_SCATTER_TARGET }
+      : null;
   } );
 }
 
