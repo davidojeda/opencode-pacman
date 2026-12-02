@@ -44,6 +44,7 @@ function createGame() {
     score: 0,
     lives: 3,
     dotsRemaining: dots,
+    ghostsReleased: false,
     grid,
     pacman: {
       x: PACMAN_START.x,
@@ -215,12 +216,25 @@ function moveGhost( game, g ) {
   wrapTunnel( g, width );
 }
 
+function releaseGhosts( game ) {
+  if ( game.ghostsReleased ) return;
+
+  for ( const g of game.ghosts ) {
+    const release = GHOST_RELEASES[ g.kind ];
+    if ( !release ) continue;
+    g.x = release.x;
+    g.y = release.y;
+  }
+  game.ghostsReleased = true;
+}
+
 function resetPositions( game ) {
   const p = game.pacman;
   p.x = PACMAN_START.x;
   p.y = PACMAN_START.y;
   p.dir = 'left';
   p.nextDir = null;
+  game.ghostsReleased = false;
   game.ghosts.forEach( ( g, i ) => {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
@@ -238,6 +252,7 @@ function collides( a, b ) {
 }
 
 function update( game, deltaSeconds = 1 / 60 ) {
+  releaseGhosts( game );
   movePacman( game );
   game.ghosts.forEach( ( g ) => {
     updatePatroller( g, deltaSeconds );

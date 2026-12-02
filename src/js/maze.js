@@ -57,8 +57,13 @@ const GHOST_STARTS = [
   { x: 13, y: 11, kind: 'ambusher' }, // fuera de la pen, frente a la puerta
   { x: 14, y: 11, kind: 'patroller' }, // fuera de la pen, frente a la puerta
 ];
+const GHOST_RELEASES = {
+  hunter: { x: 12, y: 11 },
+  random: { x: 15, y: 11 },
+};
 
 window.MAZE = MAZE;
 window.TUNNEL_ROW = TUNNEL_ROW;
 window.PACMAN_START = PACMAN_START;
 window.GHOST_STARTS = GHOST_STARTS;
+window.GHOST_RELEASES = GHOST_RELEASES;
